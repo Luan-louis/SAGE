@@ -10,7 +10,20 @@ Operator confirmation received on 2026-12-24:
 - Platform: **Streamlit Community Cloud**
 - Access: **password / invited** via `SAGE_ACCESS_PASSWORD` (set only in platform secrets; never commit the real password)
 
-Do not treat `http://127.0.0.1:8503` as the delivery URL. The public URL is valid only after HTTP and browser verification.
+Public repository: https://github.com/Luan-louis/SAGE
+
+Public app URL: https://luan-louis-sage-appstreamlit-app-sb5mlt.streamlit.app
+
+Verified on 2026-12-24:
+
+- HTTP GET returned 200
+- New browser session showed the password gate and research disclaimer
+- After invited access, demo cases ran offline
+- HIGH (`sf017` × `cm006` + severe liver impairment) and UNKNOWN (`sf023` × `cm022`) results differed
+- Chinese / English switching worked
+- Markdown and JSON report downloads succeeded
+
+Do not treat `http://127.0.0.1:8503` as the delivery URL.
 
 ## Preferred platform: Streamlit Community Cloud
 
