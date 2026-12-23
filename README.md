@@ -59,6 +59,8 @@ Visitor-supplied API keys are not accepted and are never written to `os.environ`
 
 See [DEPLOYMENT.md](DEPLOYMENT.md). Streamlit Community Cloud entrypoint: `app/streamlit_app.py`, Python 3.11.
 
+Public demo (password / invited access): https://luan-louis-sage-appstreamlit-app-sb5mlt.streamlit.app
+
 ## Known limitations
 
 - Research demo only; not for clinical care
