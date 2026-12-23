@@ -1,0 +1,8 @@
+# Locked runtime dependencies for the SAGE Streamlit research demo.
+# Python 3.11 required (schemas.py uses enum.StrEnum).
+streamlit==1.41.1
+plotly==5.24.1
+pydantic==2.10.4
+PyYAML==6.0.2
+python-dotenv==1.0.1
+openai==1.58.1

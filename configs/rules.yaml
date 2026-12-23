@@ -1,0 +1,425 @@
+# 脓毒症合并症禁忌筛查 rule engine configuration (v2 — sepsis × comorbidity domain).
+# 16 rules covering: synergistic_progression, antagonistic_treatment_effect,
+# shared_pathway, symptom_masking, opposing_therapy, additive_mortality.
+# Flag taxonomy MUST match the `flags` columns in:
+#   data/seed/entities_a.csv (sepsis_focus flags)
+#   data/seed/entities_b.csv (comorbidity flags)
+# See docs/rule_rationale.md for literature citations per rule.
+
+risk_levels:
+  high: 3
+  medium: 2
+  low: 1
+  unknown: 0
+
+# Default risk assessment when no rules match
+defaults:
+  no_match_risk_level: unknown
+  no_match_rationale: "No specific sepsis×comorbidity interaction rule matched; clinical judgment required."
+
+rules:
+  # ====================================================================
+  # SHARED PATHWAY — inflammation / coagulation / microcirculation overlap
+  # ====================================================================
+  - id: sepsis_coagulopathy_dic_overlap
+    severity: high
+    risk_type: shared_pathway
+    entity_a_flags: ["bloodstream", "bloodstream_toxin", "very_high_severity", "CNS", "bone_joint", "obstetric"]
+    entity_b_flags: ["coagulopathy_baseline", "bleeding_risk", "diph_complex"]
+    rationale: >-
+      Sepsis induces DIC via tissue factor activation; pre-existing coagulopathy
+      (cirrhosis, hemophilia, anticoagulants) amplifies bleeding AND thrombosis risk.
+      Line placement, central access, and source-control surgery carry elevated bleeding risk.
+      SSC 2021 recommends VTE prophylaxis with caution when INR >1.5 or platelets <50k.
+    recommendation: >-
+      Monitor PT/INR, aPTT, fibrinogen, D-dimer, platelets q6-12h.
+      Use LMWH for VTE prophylaxis only if platelets >50k and INR <1.5; otherwise mechanical prophylaxis.
+      Avoid non-essential central lines; use ultrasound-guided access.
+      Consider tranexamic acid ONLY for active bleeding (not prophylactic).
+    citations:
+      - "Evans 2021 SSC §vte (PMID 34645516)"
+      - "Evans 2013 thrombocytopenia in sepsis (PMID 23899934)"
+      - "ISTH-DIC scoring (Taylor 2001)"
+
+  - id: sepsis_inflammatory_amplification_immunosuppressed
+    severity: high
+    risk_type: shared_pathway
+    entity_a_flags: ["bloodstream", "pulmonary", "abdominal", "cardiac", "very_high_severity", "bone_joint", "CNS", "obstetric", "urinary", "skin_soft_tissue", "device_related", "CNS_device", "urinary_device"]
+    entity_b_flags: ["immunocompromised", "cd4_low", "chronic_steroid", "fever_masked"]
+    rationale: >-
+      Sepsis-induced immune paralysis (low HLA-DR, lymphopenia) compounds pre-existing
+      immunosuppression (transplant, HIV/AIDS, neutropenia, chronic steroids). Risk of
+      opportunistic infection (CMV, PCP, fungal) and treatment failure with standard
+      empiric coverage. Fever may be absent, delaying recognition.
+    recommendation: >-
+      Broaden empiric coverage early: antipseudomonal + anti-MRSA + early antifungal (candida).
+      Consider CMV/PCP workup if not improving at 72h. Continue home immunosuppression
+      per specialist consultation; stress-dose steroids if chronic steroid use.
+      Lower threshold for ICU admission (fever masked).
+    citations:
+      - "Friedrich 2020 sepsis immunosuppression (PMID 32283235)"
+      - "Shankar-Hari 2015 immunosuppression definition (PMID 25775272)"
+      - "IDSA neutropenic fever 2002 (PMID 12407936)"
+
+  # ====================================================================
+  # SYNERGISTIC PROGRESSION — comorbidity worsens sepsis course
+  # ====================================================================
+  - id: sepsis_cirrhosis_sbp_immune_dysfunction
+    severity: high
+    risk_type: synergistic_progression
+    entity_a_flags: ["abdominal", "abdominal_biliary", "bloodstream", "CNS", "bone_joint", "very_high_severity"]
+    entity_b_flags: ["albumin_low", "immunocompromised", "lactate_baseline_elevated"]
+    rationale: >-
+      Cirrhosis causes immune dysfunction + low albumin + baseline coagulopathy + elevated lactate.
+      High risk of spontaneous bacterial peritonitis (SBP), hepatorenal syndrome (HRS),
+      and variceal bleeding during sepsis. INR is unreliable for DIC diagnosis in cirrhosis.
+      Albumin supplementation reduces mortality in SBP.
+    recommendation: >-
+      Add IV albumin 1.5 g/kg day 1 + 1 g/kg day 3 for suspected SBP (Sort 2013).
+      Do NOT use lactate clearance alone as resuscitation target.
+      Use ISTH-DIC score (not INR alone) for coagulopathy assessment.
+      Early hepatology + nephrology consultation; low threshold for RRT.
+    citations:
+      - "Sort 2013 SBP albumin (PMID 23651173)"
+      - "Pierrakos 2022 lactate in cirrhosis"
+      - "Singh 2022 cirrhosis sepsis (PMID 35259544)"
+      - "Huang 2014 cirrhosis mortality (PMID 25240956)"
+
+  - id: sepsis_ckd_fluid_nephrotoxicity_trap
+    severity: high
+    risk_type: antagonistic_treatment_effect
+    entity_a_flags: ["bloodstream", "pulmonary", "abdominal", "bone_joint", "CNS", "obstetric", "urinary", "skin_soft_tissue"]
+    entity_b_flags: ["renal", "nephrotoxic_avoidance", "dose_adjustment", "electrolyte_sensitive"]
+    rationale: >-
+      CKD patients need aggressive fluid resuscitation for sepsis BUT have low tolerance
+      for fluid overload (cumulative balance >5L increases mortality). Nephrotoxic
+      antibiotics (vancomycin, aminoglycosides, amphotericin) require dose adjustment + TDM.
+      Risk of refractory hyperkalemia and need for early RRT.
+    recommendation: >-
+      Use dynamic fluid responsiveness assessment (PLR, SVV) before each bolus.
+      Avoid aminoglycosides; if needed, single daily dose + TDM.
+      Vancomycin AUC/MIC target 400-600; intensify TDM in CKD.
+      Early nephrology consult; low threshold for RRT in hyperkalemia/acidosis/overload.
+    citations:
+      - "Linder 2020 fluid overload CKD (PMID 32119241)"
+      - "Rybak 2020 vancomycin TDM (PMID 32478651)"
+      - "Cecconi 2015 fluid responsiveness (PMID 25514619)"
+      - "Lat 2015 CKRT dosing (PMID 25883230)"
+
+  - id: sepsis_chf_fluid_intolerance
+    severity: high
+    risk_type: antagonistic_treatment_effect
+    entity_a_flags: ["bloodstream", "pulmonary", "cardiac", "very_high_severity", "abdominal", "CNS", "obstetric", "bone_joint"]
+    # NOTE: do NOT use bare "cardiac" — that false-fires on hypertension/valvular disease.
+    # Require fluid-intolerance / inotrope phenotype (CHF, HFrEF, post-MI pump risk).
+    entity_b_flags: ["fluid_intolerant", "inotrope_sensitive", "inotrope_dependent"]
+    rationale: >-
+      CHF/HFrEF patients poorly tolerate standard 30 mL/kg fluid bolus; high risk of
+      pulmonary edema, RV failure, and cardiogenic shock overlap with septic shock.
+      Need individualized resuscitation; inotropes (dobutamine, milrinone) may be needed
+      alongside vasopressors. Hypertension or valvular disease alone is NOT this phenotype.
+    recommendation: >-
+      Use 250-500 mL boluses (not 30 mL/kg upfront) with reassessment.
+      Add dobutamine or milrinone if cardiac output low after vasopressor.
+      Consider bedside echo to guide fluid vs inotrope strategy.
+      Early echocardiography; mechanical support (IABP, Impella) threshold lower.
+    citations:
+      - "Mouncey 2015 ProMISe (PMID 25776532)"
+      - "Cecconi 2015 fluid responsiveness (PMID 25514619)"
+      - "SSC 2021 §fluid (PMID 34645516)"
+
+  - id: sepsis_neutropenia_sepsis_amplification
+    severity: high
+    risk_type: synergistic_progression
+    entity_a_flags: ["bloodstream", "pulmonary", "abdominal", "skin_soft_tissue", "bone_joint", "CNS", "obstetric", "very_high_severity"]
+    entity_b_flags: ["immunocompromised", "hematologic_immune", "fever_masked", "fungal_risk"]
+    rationale: >-
+      Severe neutropenia (ANC<500) + sepsis = febrile neutropenia, medical emergency.
+      High risk of: (1) rapid bacterial dissemination; (2) invasive fungal infection
+      (Aspergillus, Candida); (3) mucositis-related bacteremia; (4) tumor lysis.
+      Standard empiric coverage insufficient; needs antipseudomonal beta-lactam + early antifungal.
+    recommendation: >-
+      Empiric antipseudomonal beta-lactam within 1h (cefepime, pip-tazo, or meropenem).
+      Add vancomycin if line infection, mucositis, MRSA colonization, or hemodynamic instability.
+      Early empiric antifungal (echinocandin) at 72-96h if persistent fever.
+      G-CSF per NCCN guidelines; reverse neutropenia if possible.
+    citations:
+      - "IDSA 2002 neutropenic fever (PMID 12407936)"
+      - "NCCN guidelines for cancer-related infection"
+      - "Taccone 2015 cancer sepsis (PMID 25654110)"
+
+  - id: sepsis_cancer_obstruction_infection
+    severity: medium
+    risk_type: shared_pathway
+    entity_a_flags: ["abdominal", "urinary", "pulmonary", "skin_soft_tissue"]
+    entity_b_flags: ["oncologic", "chemotherapy_effects", "immunocompromised"]
+    rationale: >-
+      Solid tumors cause mechanical obstruction (post-renal, biliary, bronchial) leading
+      to infection. Active chemotherapy causes mucositis and neutropenia. Metastatic
+      disease carries very poor prognosis; goals-of-care discussion needed.
+    recommendation: >-
+      Image for obstruction (CT) in cancer patients with sepsis of unclear source.
+      Early source control: stent, nephrostomy, biliary drainage.
+      De-escalation more conservative in immunocompromised.
+      Palliative care consultation for metastatic disease.
+    citations:
+      - "Taccone 2015 cancer sepsis (PMID 25654110)"
+      - "NCCN guidelines"
+      - "SSC 2021 §goals_of_care (PMID 34645516)"
+
+  # ====================================================================
+  # ANTAGONISTIC TREATEMENT EFFECT — treatment for one worsens other
+  # ====================================================================
+  - id: sepsis_copd_steroid_pseudomonas_risk
+    severity: medium
+    risk_type: antagonistic_treatment_effect
+    entity_a_flags: ["pulmonary"]
+    entity_b_flags: ["pulmonary", "resp_reserve_low", "steroid_dependent"]
+    rationale: >-
+      COPD patients are often steroid-dependent (increased infection risk + hyperglycemia)
+      and have high Pseudomonas colonization. Standard CAP coverage (ceftriaxone + azithro)
+      is insufficient; need antipseudomonal agent. Steroid stress-dosing needed.
+      Hypercapnia from high FiO2 worsens respiratory failure.
+    recommendation: >-
+      Empiric antipseudomonal beta-lactam (pip-tazo, cefepime, or meropenem) for severe COPD with pneumonia.
+      Continue home bronchodilators; consider NIV early.
+      Stress-dose steroids if chronic steroid use; titrate to glycemic target 140-180.
+      Target SpO2 88-92% to avoid hypercapnia.
+    citations:
+      - "Bauer 2017 COPD sepsis steroid (PMID 28529224)"
+      - "Singanayagam 2018 COPD pneumonia (PMID 29465829)"
+      - "ATS 2019 CAP guidelines"
+
+  - id: sepsis_arrhythmia_qt_prolonging_antimicrobials
+    severity: high
+    risk_type: shared_pathway
+    entity_a_flags: ["pulmonary", "urinary", "CNS", "bloodstream", "bone_joint", "abdominal", "skin_soft_tissue", "obstetric"]
+    # NOTE: bare "cardiac" false-fires on HTN/valvular/CHF; require QT/rate-control flags.
+    entity_b_flags: ["qt_prolongation_risk", "rate_control_needed"]
+    rationale: >-
+      Sepsis-induced new AF occurs in 6-25% (Walkey 2011). QT-prolonging antimicrobials
+      (fluoroquinolones esp. moxifloxacin, macrolides, azoles, pentamidine) increase
+      torsades risk in patients with baseline AF, QT >450ms, hypokalemia, or on
+      antiarrhythmics. QTc should be monitored daily.
+    recommendation: >-
+      Prefer beta-lactam–based regimens over fluoroquinolone/macrolide when possible.
+      If macrolide needed (atypical coverage), prefer azithromycin (lowest QT risk).
+      Daily QTc monitoring; correct K+, Mg++. Avoid concomitant antiarrhythmics.
+      Amiodarone preferred over procainamide for new AF.
+    citations:
+      - "Walkey 2011 AF in sepsis (PMID 22116756)"
+      - "Bonaventura 2014 QT-prolonging antimicrobials (PMID 24503041)"
+      - "CredibleMeds QT drug list"
+
+  - id: sepsis_diabetes_hypoglycemia_hyperglycemia
+    severity: medium
+    risk_type: shared_pathway
+    entity_a_flags: ["bloodstream", "pulmonary", "skin_soft_tissue"]
+    entity_b_flags: ["endocrine", "immune_dysfunction", "wound_healing_impaired"]
+    rationale: >-
+      Sepsis induces both stress hyperglycemia AND risk of hypoglycemia (especially with
+      renal failure, liver failure, malignancy). Diabetic patients have impaired neutrophil
+      function and higher foot infection risk. Glycemic variability worsens outcome.
+    recommendation: >-
+      Target glucose 140-180 mg/dL (SSC 2021); use insulin infusion.
+      Avoid oral hypoglycemics in ICU. Continue home metformin only if stable.
+      Frequent monitoring (q1h on infusion, q4h off).
+      Foot exam on admission for diabetic patients.
+    citations:
+      - "Lin 2017 diabetes sepsis outcomes (PMID 28580426)"
+      - "SSC 2021 §glucose (PMID 34645516)"
+      - "NICE-SUGAR 2009"
+
+  # ====================================================================
+  # SYMPTOM MASKING — comorbidity obscures sepsis recognition
+  # ====================================================================
+  - id: sepsis_dementia_ams_baseline_masking
+    severity: medium
+    risk_type: symptom_masking
+    entity_a_flags: ["bloodstream", "pulmonary", "urinary", "CNS"]
+    entity_b_flags: ["neuro", "ams_baseline", "aspiration_risk", "capacity_impaired"]
+    rationale: >-
+      Dementia / chronic AMS / cerebrovascular disease patients have altered baseline
+      mental status, confounding qSOFA and Sepsis-3 recognition. High aspiration risk.
+      Goals-of-care discussions needed early.
+    recommendation: >-
+      Do NOT rely on qSOFA altered mentation alone for diagnosis.
+      Use SOFA + lactate + source identification; lower threshold for blood cultures.
+      Aspiration precautions; consider swallow eval.
+      Early goals-of-care discussion with surrogate decision-maker.
+    citations:
+      - "Levy 2018 Sepsis-3 subphenotypes (PMID 26903337)"
+      - "Seymour 2016 time to treatment (PMID 26503637)"
+      - "Mayr 2014 epidemiology (PMC3916382)"
+
+  - id: sepsis_alcohol_withdrawal_delirium_overlap
+    severity: medium
+    risk_type: symptom_masking
+    entity_a_flags: ["bloodstream", "pulmonary"]
+    entity_b_flags: ["hepatic_neuro", "withdrawal_risk", "thiamine_required", "delirium_baseline"]
+    rationale: >-
+      Alcohol withdrawal seizures and delirium tremens overlap with sepsis-induced delirium,
+      complicating diagnosis and sedation management. Thiamine deficiency is common;
+      Wernicke risk if glucose given without thiamine.
+    recommendation: >-
+      Screen for alcohol use (AUDIT-C, AWS-A评分) on admission.
+      Give thiamine 100 mg IV BEFORE any glucose-containing fluid.
+      Benzodiazepine or dexmedetomidine for withdrawal (CIWA-guided).
+      Treat both withdrawal AND sepsis delirium concurrently.
+    citations:
+      - "Robriquet 2016 alcohol withdrawal sepsis (PMID 26550189)"
+      - "SSC 2021 §analgesia_sedation"
+      - "ASAM alcohol withdrawal guidelines"
+
+  # ====================================================================
+  # ADDITIVE MORTALITY — comorbidity multiplies sepsis mortality
+  # ====================================================================
+  - id: sepsis_metastatic_cancer_poor_prognosis
+    severity: high
+    risk_type: additive_mortality
+    entity_a_flags: ["bloodstream", "pulmonary", "abdominal", "bone_joint", "CNS", "obstetric", "skin_soft_tissue", "urinary", "very_high_severity"]
+    # NOTE: require metastatic_disease flag (cm009 only). Bare oncologic/prognosis_poor
+    # false-fires on non-metastatic solid tumor (cm008) and frailty (cm040).
+    entity_b_flags: ["metastatic_disease"]
+    rationale: >-
+      Metastatic solid tumor (Charlson weight 6) is the strongest predictor of sepsis
+      mortality. Median survival even with sepsis recovery is months. Aggressive ICU
+      care may be futile; goals-of-care alignment is essential. Non-metastatic solid
+      tumor or frailty alone should not auto-escalate to this HIGH rule.
+    recommendation: >-
+      Early palliative care consultation (within 24h of ICU admission).
+      Time-limited trial of aggressive therapy (e.g., 72h) with re-assessment.
+      Discuss prognosis transparently with patient/surrogate.
+      De-escalate if no response to 72h of full treatment.
+    citations:
+      - "Kang 2024 comorbidity prevalence (PMC10860243)"
+      - "Taccone 2015 cancer sepsis (PMID 25654110)"
+      - "SSC 2021 §goals_of_care"
+
+  - id: sepsis_frailty_reserve_loss
+    severity: medium
+    risk_type: additive_mortality
+    entity_a_flags: ["bloodstream", "pulmonary", "cardiac", "very_high_severity"]
+    entity_b_flags: ["geriatric", "reserve_low", "delirium_risk", "prognosis_poor"]
+    rationale: >-
+      Frailty (CFS ≥5) independently predicts sepsis mortality beyond age and Charlson.
+      Reduced physiologic reserve means: (1) over-resuscitation more harmful;
+      (2) delirium more likely; (3) deconditioning prolonged; (4) goals-of-care essential.
+    recommendation: >-
+      Assess Clinical Frailty Scale on admission.
+      Conservative fluid strategy (smaller boluses, frequent reassessment).
+      Delirium screening q12h (CAM-ICU); minimize sedation.
+      Early mobilization; palliative care if CFS ≥7.
+    citations:
+      - "Ani 2018 frailty sepsis (PMID 29381519)"
+      - "CFS (Rockwood 2005)"
+
+  # ====================================================================
+  # DEVICE-RELATED — comorbidity + device infection interaction
+  # ====================================================================
+  - id: sepsis_transplant_cni_drug_interactions
+    severity: high
+    risk_type: antagonistic_treatment_effect
+    entity_a_flags: ["bloodstream", "pulmonary", "cardiac", "device_related", "bone_joint", "CNS", "abdominal", "obstetric", "skin_soft_tissue", "urinary", "very_high_severity"]
+    entity_b_flags: ["immune", "immunocompromised", "opportunistic_pathogen_risk", "cni_nephrotoxicity"]
+    rationale: >-
+      Solid organ transplant recipients on calcineurin inhibitors (tacrolimus, cyclosporine)
+      face: (1) CNI-azoles/macrolides interaction (↑CNI → nephrotoxicity);
+      (2) CNI-rifampin interaction (↓CNI → rejection);
+      (3) opportunistic infection risk (CMV 1-6 months, PCP throughout);
+      (4) donor-derived infection possibility.
+    recommendation: >-
+      Check CNI trough before adding/removing any CYP3A4-interacting antimicrobial.
+      Azoles: reduce CNI dose 50%; recheck trough in 24-48h.
+      Macrolides: prefer azithromycin (no CYP3A4 effect); avoid clarithromycin/erythromycin.
+      Rifampin: avoid if possible; if needed, transplant team to adjust CNI drastically.
+      Empiric coverage for CMV/PCP if within risk window.
+    citations:
+      - "Panaretou 2020 transplant sepsis (PMID 32784809)"
+      - "ISHLT infection guidelines"
+      - "AST drug interactions"
+
+  - id: sepsis_ivdu_endocarditis_risk
+    severity: medium
+    risk_type: shared_pathway
+    entity_a_flags: ["bloodstream", "skin_soft_tissue", "bone_joint"]
+    entity_b_flags: ["immune_neuro", "endocarditis_risk", "withdrawal_risk"]
+    rationale: >-
+      Injection drug users have high risk of right-sided endocarditis (tricuspid),
+      epidural abscess, and polymicrobial bacteremia. Concurrent withdrawal complicates
+      ICU course. Hepatitis C/HIV co-infection common.
+    recommendation: >-
+      Echocardiography (TTE then TEE if suspicion) for all IVDU sepsis.
+      Blood cultures before antibiotics; consider fungal cultures.
+      Add MRSA coverage empirically (vancomycin).
+      Opioid maintenance (methadone/buprenorphine) to prevent withdrawal.
+      HIV/HCV screening.
+    citations:
+      - "Baddour 2015 AHA endocarditis guidelines"
+      - "SSC 2021 §endocarditis"
+
+# ====================================================================
+# PATIENT FACTOR ESCALATION RULES
+# Applied AFTER main rules: if patient has these factors, escalate severity
+# by one level (low→medium→high) for matched A/B combinations.
+# ====================================================================
+patient_factor_rules:
+  pregnancy:
+    severity: high
+    entity_a_flags: ["very_high_severity", "toxin_mediated"]
+    entity_b_flags: []
+    rationale: >-
+      Pregnancy physiology (increased CO, decreased SVR, mild respiratory alkalosis)
+      obscures sepsis recognition; fetal risk warrants early OB-MFM consultation.
+      Avoid teratogenic agents (tetracyclines, aminoglycosides in 1st trimester, fluoroquinolones).
+
+  pediatric:
+    severity: medium
+    entity_a_flags: []
+    entity_b_flags: ["immunocompromised"]
+    rationale: >-
+      Pediatric dosing required; immune response differs from adults.
+      Consult pediatric infectious disease.
+
+  severe_liver_impairment:
+    severity: high
+    entity_a_flags: ["bloodstream", "abdominal"]
+    entity_b_flags: ["albumin_low", "coagulopathy_baseline", "lactate_baseline_elevated"]
+    rationale: >-
+      Severe liver impairment (Child-Pugh C) further reduces drug clearance and synthetic function.
+      Reduce dose of hepatically-cleared antibiotics (clindamycin, metronidazole, macrolides).
+
+  severe_renal_impairment:
+    severity: high
+    entity_a_flags: ["bloodstream", "urinary"]
+    entity_b_flags: ["renal", "nephrotoxic_avoidance", "dose_adjustment"]
+    rationale: >-
+      eGFR <30 requires renally-adjusted dosing for most antibiotics.
+      Aminoglycosides contraindicated; vancomycin requires intensified TDM.
+      Early RRT for fluid overload / hyperkalemia.
+
+  immunocompromised_host:
+    severity: high
+    entity_a_flags: ["bloodstream", "pulmonary", "abdominal"]
+    entity_b_flags: ["immunocompromised"]
+    rationale: >-
+      Any immunocompromised patient factor (transplant, HIV, neutropenia, chronic steroid,
+      active chemo) escalates risk by one level. Broad empiric coverage + early specialist consult.
+
+  frailty_elderly:
+    severity: medium
+    entity_a_flags: []
+    entity_b_flags: ["geriatric", "reserve_low"]
+    rationale: >-
+      CFS ≥5 reduces tolerance for aggressive resuscitation and sedation.
+      Conservative fluid; delirium prevention; early mobilization.
+
+# ====================================================================
+# RISK ESCALATION LOGIC
+# When multiple rules match, take the MAX severity (not sum).
+# Patient factor rules escalate the max severity by one level.
+# ====================================================================
+escalation_logic:
+  multiple_rule_strategy: "take_max_severity"
+  patient_factor_escalation: "increase_by_one_level_if_matched"
+  cap_at: "high"

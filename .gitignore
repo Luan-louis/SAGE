@@ -1,0 +1,46 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Virtualenv / caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local logs and temp
+logs/
+*.log
+*.pid
+*.zip
+tmp/
+temp/
+.tools/
+
+# Restricted or non-demo artifacts
+data/raw/
+data/processed/
+data/manual_inputs/
+data/validation/
+data/datasets/
+mimic-iv*/
+outputs/
+clinical_returns/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+.~*
